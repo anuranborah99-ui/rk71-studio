@@ -10,7 +10,7 @@ using System.Windows.Threading;
 
 [assembly: AssemblyTitle("RK71 Studio")]
 [assembly: AssemblyProduct("RK71 Studio")]
-[assembly: AssemblyVersion("0.1.0.0")]
+[assembly: AssemblyVersion("0.1.1.0")]
 
 namespace Rk71
 {

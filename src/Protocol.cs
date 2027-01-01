@@ -58,10 +58,12 @@ namespace Rk71
 
     public sealed class Keyboard : IDisposable
     {
-        const int Gap = 35;
+        const int Gap = 35, SlowAnswer = 2000;
         readonly ITransport io;
         readonly object gate = new object();
         readonly HashSet<Table> readable = new HashSet<Table>();
+        /// <summary>True while the keyboard may still be waiting for pages, when it would take a command for data.</summary>
+        bool midWrite;
         public Action<string> Log = delegate { };
 
         public Keyboard(ITransport transport) { io = transport; }
@@ -101,12 +103,31 @@ namespace Rk71
             throw new KeyboardException(string.Format("The keyboard refused command {0:X2} (answer {1}).", op, Hex(r, 8)));
         }
 
+        /// <summary>
+        /// Sends a command that must not be repeated, and waits for a slow answer instead. A second write command could be stored
+        /// as the first page, and a second end or apply command is refused although the first one worked.
+        /// </summary>
+        byte[] Once(byte op, byte arg, int pages)
+        {
+            byte[] r = Send(op, arg, pages);
+            for (int waited = Gap; waited < SlowAnswer && Echo(r, op) && r[3] == 0; waited += Gap) { io.Pause(Gap); r = io.Get(); }
+            if (Echo(r, op) && r[3] == 1) return r;
+            if (Echo(r, op) && r[3] == 0xFF) midWrite = false;
+            throw new KeyboardException(string.Format("The keyboard refused command {0:X2} (answer {1}).", op, Hex(r, 8)));
+        }
+
+        void CheckIdle()
+        {
+            if (midWrite) throw new KeyboardException("A write was interrupted. Unplug the keyboard, plug it in again, and check its settings.");
+        }
+
         static int Sum(byte[] d, int n) { int s = 0; for (int i = 0; i < n; i++) s += d[i]; return s & 0xFFFF; }
 
         public byte[] Read(Table t)
         {
             lock (gate)
             {
+                CheckIdle();
                 Exception last = null;
                 for (int attempt = 0; attempt < 3; attempt++)
                 {
@@ -136,7 +157,7 @@ namespace Rk71
                 Buffer.BlockCopy(r, 0, data, i * 64, 64);
             }
             io.Pause(Gap);
-            byte[] end = Command(0x02, 0, 0);
+            byte[] end = Once(0x02, 0, 0);
             int sum = end[4] | end[5] << 8;
             if (sum != Sum(data, data.Length))
                 throw new KeyboardException(string.Format("checksum mismatch (keyboard {0:X4}, received {1:X4})", sum, Sum(data, data.Length)));
@@ -153,13 +174,15 @@ namespace Rk71
         {
             lock (gate)
             {
+                CheckIdle();
                 if (t.WriteOp == 0) throw new KeyboardException(t.Title + " is read-only.");
                 if (!CanWrite(t)) throw new KeyboardException(t.Title + " was not read from this keyboard, so it will not be written.");
                 string bad = t.Problem(data);
                 if (bad != null) throw new KeyboardException(t.Title + " was not sent: " + bad + ".");
 
                 Command(t == Table.Macros ? (byte)0x19 : (byte)0x18, 0, 0);
-                Command(t.WriteOp, t.WriteArg, t.Pages);
+                midWrite = true;
+                Once(t.WriteOp, t.WriteArg, t.Pages);
                 byte[] page = new byte[64];
                 for (int i = 0; i < t.Pages; i++)
                 {
@@ -167,12 +190,13 @@ namespace Rk71
                     io.Set(page);
                     io.Pause(Gap);
                 }
+                midWrite = false;
                 io.Pause(t.Apply ? 0 : 200);
-                byte[] end = Command(0x02, 0, 0);
+                byte[] end = Once(0x02, 0, 0);
                 int sum = end[4] | end[5] << 8, mine = Sum(data, data.Length);
                 if (sum != mine)
                     throw new KeyboardException(string.Format("{0} was not applied: checksum mismatch (keyboard {1:X4}, sent {2:X4}).", t.Title, sum, mine));
-                if (t.Apply) { Command(0xF0, 0, 0); io.Pause(150); }
+                if (t.Apply) { Once(0xF0, 0, 0); io.Pause(150); }
 
                 byte[] back = Read(t);
                 for (int i = 0; i < data.Length; i++)

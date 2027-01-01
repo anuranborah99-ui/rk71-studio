@@ -1,0 +1,23 @@
+name: Build
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test and build
+        shell: powershell
+        run: ./build.ps1
+      - name: Checksum
+        shell: powershell
+        run: Get-FileHash bin\RK71Studio.exe | Format-List
+      - uses: actions/upload-artifact@v4
+        with:
+          name: RK71Studio
+          path: bin/RK71Studio.exe
+          if-no-files-found: error

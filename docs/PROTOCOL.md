@@ -10,6 +10,8 @@ Measured. The configuration channel is a 64-byte feature report without a report
 
 A command is 64 bytes: `04 <op> <arg> 00 00 00 00 00 <pages> 00 …`. After about 35 ms, reading the report returns the command with byte 3 set to the result: `01` accepted, `00` not ready yet, `FF` refused.
 
+Wait on `00` and do not repeat `02`, `F0` or a write op. On an RK71, a lighting write was stored although its `02` ended in `FF`; the likely cause is a repeat after a slow answer.
+
 | Op | Meaning | Source |
 | --- | --- | --- |
 | `18` | Begin | measured |

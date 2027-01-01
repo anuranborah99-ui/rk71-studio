@@ -220,9 +220,72 @@ static class Tests
         Throws("device info is read-only", delegate { k.Write(Table.Info, new byte[128]); });
     }
 
+    /// <summary>A demo keyboard that answers one command only after several polls, and mishandles a repeat of it like a real one may.</summary>
+    sealed class Slow : ITransport
+    {
+        public readonly DemoTransport Demo = new DemoTransport();
+        public byte Op; public int Polls, Sent, Waited;
+        byte[] answer; int left;
+        public string Name { get { return Demo.Name; } }
+        public bool IsDemo { get { return true; } }
+        public int Revision { get { return Demo.Revision; } }
+        public void Pause(int ms) { if (answer != null) Waited += ms; }
+        public void Dispose() { }
+        public void Set(byte[] r)
+        {
+            bool mine = r[0] == 4 && r[1] == Op;
+            if (mine && answer != null && Op != Table.Light.WriteOp) { Sent++; answer[3] = 0xFF; left = 0; return; }
+            Demo.Set(r); answer = null;
+            if (mine) { Sent++; answer = Demo.Get(); left = Polls; }
+        }
+        public byte[] Get()
+        {
+            if (answer == null) return Demo.Get();
+            byte[] r = (byte[])answer.Clone(); if (left > 0) { left--; r[3] = 0; } return r;
+        }
+    }
+
+    static void SlowTests()
+    {
+        Lighting l = new Lighting(); l.Active = 4;
+        foreach (byte op in new byte[] { Table.Light.WriteOp, 0x02, 0xF0 })
+        {
+            string name = op.ToString("X2");
+            Slow slow = new Slow(); Keyboard k = new Keyboard(slow); k.Read(Table.Light); slow.Op = op; slow.Polls = 12; string error = null;
+            try { k.Write(Table.Light, l.ToBytes()); } catch (KeyboardException e) { error = e.Message; }
+            Is("slow " + name + " is waited for", null, error);
+            Is("slow " + name + " is not repeated", op == 0x02 ? 2 : 1, slow.Sent);
+            Is("slow " + name + " stores the table", Text(l.ToBytes()), Text(slow.Demo.Flash[Table.Light]));
+
+            slow = new Slow(); k = new Keyboard(slow); k.Read(Table.Light); slow.Op = op; slow.Polls = int.MaxValue;
+            Throws("unanswered " + name, delegate { k.Write(Table.Light, l.ToBytes()); });
+            Is("unanswered " + name + " is sent once", 1, slow.Sent);
+            Is("unanswered " + name + " waits about two seconds", true, slow.Waited >= 1900 && slow.Waited <= 2100);
+            if (op == Table.Light.WriteOp)
+            {
+                slow.Op = 0;
+                Throws("no command goes out while a write may be open", delegate { k.Read(Table.Light); });
+                Throws("nor another write", delegate { k.Write(Table.Light, l.ToBytes()); });
+            }
+        }
+    }
+
+    static void FileTests()
+    {
+        string file = System.IO.Path.GetTempFileName();
+        try
+        {
+            foreach (string bad in new[] { "{}", "{\"name\":\"x\",\"version\":\"1.0\"}", "{\"Tables\":{}}", "{\"Tables\":{\"other\":\"AA==\"}}", "{\"App\":\"Other\",\"Tables\":{\"base\":\"AA==\"}}", "[]", "not json", "" })
+            { System.IO.File.WriteAllText(file, bad); Throws("import refuses " + bad, delegate { Store.Load(file); }); }
+            System.IO.File.WriteAllText(file, "{\"App\":\"RK71 Studio\",\"Name\":\"ok\",\"Tables\":{\"base\":\"" + Convert.ToBase64String(KeyLayer.Empty()) + "\"}}");
+            Is("import accepts a profile", "ok", Store.Load(file).Name);
+        }
+        finally { System.IO.File.Delete(file); }
+    }
+
     static int Main(string[] args)
     {
-        SyntaxTests(); TableTests(args.Length > 0 ? args[0] : "tests"); ProtocolTests(); EngineTests();
+        SyntaxTests(); TableTests(args.Length > 0 ? args[0] : "tests"); ProtocolTests(); SlowTests(); FileTests(); EngineTests();
         Console.WriteLine("{0} passed, {1} failed", passed, failed);
         return failed == 0 ? 0 : 1;
     }
