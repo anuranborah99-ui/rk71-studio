@@ -1,3 +1,5 @@
+<img src="docs/icon.svg" width="96" alt="">
+
 # RK71 Studio
 
 An open-source Windows app for the Royal Kludge RK71 keyboard with the SONiX controller (USB ID `0C45:8008`): lighting, key remapping, macros, profiles, and QMK-style functions such as layers, tap-hold and combos.
@@ -6,7 +8,7 @@ An open-source Windows app for the Royal Kludge RK71 keyboard with the SONiX con
 
 ## Status
 
-Version 0.1.1. **Reading all settings, and writing lighting and keys, is tested on a real RK71 (firmware 1.02). Writing macros and options is not tested yet.** Those commands come from related keyboards with the same controller.
+Version 0.1.2. **Reading all settings, and writing lighting and keys, is tested on a real RK71 (firmware 1.02). Writing macros and options is not tested yet.** Those commands come from related keyboards with the same controller.
 
 | Tested on a real RK71 | Not tested on a real RK71 yet |
 | --- | --- |

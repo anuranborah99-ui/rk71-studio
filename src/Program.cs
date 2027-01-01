@@ -10,7 +10,7 @@ using System.Windows.Threading;
 
 [assembly: AssemblyTitle("RK71 Studio")]
 [assembly: AssemblyProduct("RK71 Studio")]
-[assembly: AssemblyVersion("0.1.1.0")]
+[assembly: AssemblyVersion("0.1.2.0")]
 
 namespace Rk71
 {
@@ -35,10 +35,19 @@ namespace Rk71
                 };
                 MainWindow w = new MainWindow(demo); app.MainWindow = w;
                 if (shots >= 0) { w.Shots(args[shots + 1]); return app.Run(); }
+                if (!demo) WaitForExit(w);
                 if (Array.IndexOf(args, "--tray") >= 0) { w.ShowTray(); new System.Windows.Interop.WindowInteropHelper(w).EnsureHandle(); }
                 else w.Show();
                 return app.Run();
             }
+        }
+
+        /// <summary>Another program, such as an updater, can set this event to close the app cleanly.</summary>
+        static void WaitForExit(MainWindow w)
+        {
+            EventWaitHandle exit = new EventWaitHandle(false, EventResetMode.AutoReset, "Local\\RK71Studio.Exit"); exit.Reset();
+            Thread t = new Thread(delegate() { while (true) { exit.WaitOne(); w.Dispatcher.BeginInvoke(new Action(w.QuitWhenIdle)); } });
+            t.IsBackground = true; t.Name = "Exit event"; t.Start();
         }
     }
 

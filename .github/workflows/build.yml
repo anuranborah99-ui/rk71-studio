@@ -23,6 +23,22 @@ jobs:
           if ($v -notmatch '^\d+\.\d+\.\d+$') { throw "Unexpected version '$v'." }
           "version=$v" | Out-File $env:GITHUB_OUTPUT -Append -Encoding ascii
           "Version $v, SHA-256 $((Get-FileHash bin\RK71Studio.exe).Hash)"
+      - name: Start the app, check its icon, close it with the exit event
+        shell: powershell
+        run: |
+          $exe = (Resolve-Path bin\RK71Studio.exe).Path
+          Add-Type -AssemblyName System.Drawing
+          $c = [System.Drawing.Icon]::ExtractAssociatedIcon($exe).ToBitmap().GetPixel(7, 11)
+          if ($c.R -lt 180 -or $c.G -gt 140) { throw "The icon is not the app's own ($c)." }
+          $env:RK71_HOME = Join-Path $env:RUNNER_TEMP 'rk71'
+          foreach ($mode in '', '--tray') {
+            $p = if ($mode) { Start-Process $exe $mode -PassThru } else { Start-Process $exe -PassThru }
+            Start-Sleep 6
+            if ($p.HasExited) { throw "The app stopped by itself ($mode)." }
+            [System.Threading.EventWaitHandle]::OpenExisting('Local\RK71Studio.Exit').Set() | Out-Null
+            if (-not $p.WaitForExit(15000)) { throw "The app ignored the exit event ($mode)." }
+            "Started and closed cleanly $mode"
+          }
       - uses: actions/upload-artifact@v4
         with:
           name: RK71Studio
