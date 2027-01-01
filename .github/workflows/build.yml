@@ -8,16 +8,45 @@ permissions:
 jobs:
   build:
     runs-on: windows-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
     steps:
       - uses: actions/checkout@v4
       - name: Test and build
         shell: powershell
         run: ./build.ps1
-      - name: Checksum
+      - name: Version and checksum
+        id: version
         shell: powershell
-        run: Get-FileHash bin\RK71Studio.exe | Format-List
+        run: |
+          $v = (Get-Item bin\RK71Studio.exe).VersionInfo.FileVersion -replace '\.0$', ''
+          if ($v -notmatch '^\d+\.\d+\.\d+$') { throw "Unexpected version '$v'." }
+          "version=$v" | Out-File $env:GITHUB_OUTPUT -Append -Encoding ascii
+          "Version $v, SHA-256 $((Get-FileHash bin\RK71Studio.exe).Hash)"
       - uses: actions/upload-artifact@v4
         with:
           name: RK71Studio
           path: bin/RK71Studio.exe
           if-no-files-found: error
+
+  # Publishes a version once, when it reaches main. Raise AssemblyVersion in src/Program.cs for the next release.
+  release:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: v${{ needs.build.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: RK71Studio
+      - name: Publish
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then echo "$TAG is already published."; exit 0; fi
+          { cat docs/RELEASE.md; echo; echo "SHA-256 of RK71Studio.exe: \`$(sha256sum RK71Studio.exe | cut -d' ' -f1)\`"; } > notes.md
+          gh release create "$TAG" RK71Studio.exe --target "$GITHUB_SHA" --title "RK71 Studio ${TAG#v}" --notes-file notes.md
