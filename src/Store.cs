@@ -78,9 +78,10 @@ namespace Rk71
 
         static T Read<T>(string file) where T : class
         {
-            try { return Json().Deserialize<T>(File.ReadAllText(file)); }
-            catch (ArgumentException) { return null; }
-            catch (InvalidOperationException) { return null; }
+            string text = File.ReadAllText(file);
+            // Depending on what is wrong with the file, this throws several types, including plain Exception.
+            try { return Json().Deserialize<T>(text); }
+            catch (Exception) { return null; }
         }
 
         public AppSettings LoadSettings()
