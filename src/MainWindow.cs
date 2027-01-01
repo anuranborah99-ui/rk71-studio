@@ -42,7 +42,7 @@ namespace Rk71
         readonly DispatcherTimer poll = new DispatcherTimer(), snackTimer = new DispatcherTimer();
         readonly List<string> log = new List<string>();
         System.Windows.Forms.NotifyIcon tray;
-        bool quitting, busy, polling, trayHintShown;
+        bool quitting, leaving, busy, polling, trayHintShown;
         int page;
 
         Keyboard kb;
@@ -230,7 +230,7 @@ namespace Rk71
         public void ShowTray()
         {
             if (tray != null) return;
-            tray = new System.Windows.Forms.NotifyIcon(); tray.Text = "RK71 Studio"; tray.Icon = System.Drawing.Icon.ExtractAssociatedIcon(System.Reflection.Assembly.GetExecutingAssembly().Location) ?? System.Drawing.SystemIcons.Application;
+            tray = new System.Windows.Forms.NotifyIcon(); tray.Text = "RK71 Studio"; tray.Icon = TrayIcon();
             System.Windows.Forms.ContextMenuStrip m = new System.Windows.Forms.ContextMenuStrip();
             m.Items.Add("Open", null, delegate { Restore(); }); m.Items.Add("Quit", null, delegate { quitting = true; Close(); }); tray.ContextMenuStrip = m;
             tray.MouseClick += delegate(object o, System.Windows.Forms.MouseEventArgs a) { if (a.Button == System.Windows.Forms.MouseButtons.Left) Restore(); }; tray.Visible = true;
@@ -241,13 +241,17 @@ namespace Rk71
         void DarkTitle() { int on = settings.Dark ? 1 : 0; DwmSetWindowAttribute(new WindowInteropHelper(this).Handle, 20, ref on, 4); }
         [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr w, int a, ref int v, int n);
 
-        static ImageSource AppIcon()
+        static System.IO.Stream IconFile() { return System.Reflection.Assembly.GetExecutingAssembly().GetManifestResourceStream("app.ico"); }
+        static ImageSource AppIcon() { using (System.IO.Stream s = IconFile()) return System.Windows.Media.Imaging.BitmapFrame.Create(s, System.Windows.Media.Imaging.BitmapCreateOptions.None, System.Windows.Media.Imaging.BitmapCacheOption.OnLoad); }
+        static System.Drawing.Icon TrayIcon() { using (System.IO.Stream s = IconFile()) return new System.Drawing.Icon(s, System.Windows.Forms.SystemInformation.SmallIconSize); }
+
+        /// <summary>Quits for an updater, but only between keyboard jobs: never during a write, or while learning leaves a temporary layout.</summary>
+        public void QuitWhenIdle()
         {
-            DrawingGroup g = new DrawingGroup();
-            g.Children.Add(new GeometryDrawing(new SolidColorBrush(Color.FromRgb(0x28, 0x47, 0x77)), null, new RectangleGeometry(new Rect(0, 0, 32, 32), 8, 8)));
-            Geometry k = Geometry.Parse(Icons[1]).Clone(); k.Transform = new TranslateTransform(4, 4); g.Children.Add(new GeometryDrawing(new SolidColorBrush(Color.FromRgb(0xD6, 0xE3, 0xFF)), null, k));
-            DrawingVisual v = new DrawingVisual(); using (DrawingContext c = v.RenderOpen()) c.DrawDrawing(g);
-            System.Windows.Media.Imaging.RenderTargetBitmap b = new System.Windows.Media.Imaging.RenderTargetBitmap(32, 32, 96, 96, PixelFormats.Pbgra32); b.Render(v); return b;
+            if (leaving) return;
+            leaving = true; int idle = 0; DispatcherTimer t = new DispatcherTimer(DispatcherPriority.Background); t.Interval = TimeSpan.FromMilliseconds(200);
+            t.Tick += delegate { idle = busy || polling || learning ? 0 : idle + 1; if (idle < 3) return; t.Stop(); quitting = true; Close(); };
+            t.Start();
         }
     }
 }

@@ -1,4 +1,4 @@
-Fixes lighting changes that were stored in the keyboard but reported as failed, and refuses unrelated files on import.
+Gives the app its own icon, and lets an updater close it cleanly once any keyboard write is finished.
 
 Download `RK71Studio.exe` and run it; there is nothing to install. The app isn't signed, so Windows SmartScreen may warn you: choose **More info**, then **Run anyway**.
 
