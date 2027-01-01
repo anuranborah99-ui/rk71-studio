@@ -7,8 +7,8 @@ if (-not (Test-Path $csc)) { throw 'The .NET Framework 4.8 compiler was not foun
 $out = Join-Path $root 'bin'
 New-Item -ItemType Directory -Force $out | Out-Null
 
-$core = 'Hid', 'Protocol', 'Keys', 'Model', 'Soft', 'Engine' | ForEach-Object { Join-Path $root "src\$_.cs" }
-& $csc /nologo /warn:4 "/out:$out\Tests.exe" (Join-Path $root 'tests\Tests.cs') $core
+$core = 'Hid', 'Protocol', 'Keys', 'Model', 'Soft', 'Engine', 'Store' | ForEach-Object { Join-Path $root "src\$_.cs" }
+& $csc /nologo /warn:4 "/r:$(Join-Path $net 'System.Web.Extensions.dll')" "/out:$out\Tests.exe" (Join-Path $root 'tests\Tests.cs') $core
 if ($LASTEXITCODE) { throw 'The tests did not compile.' }
 & "$out\Tests.exe" (Join-Path $root 'tests')
 if ($LASTEXITCODE) { throw 'Tests failed.' }

@@ -78,9 +78,10 @@ namespace Rk71
 
         static T Read<T>(string file) where T : class
         {
-            try { return Json().Deserialize<T>(File.ReadAllText(file)); }
-            catch (ArgumentException) { return null; }
-            catch (InvalidOperationException) { return null; }
+            string text = File.ReadAllText(file);
+            // Depending on what is wrong with the file, this throws several types, including plain Exception.
+            try { return Json().Deserialize<T>(text); }
+            catch (Exception) { return null; }
         }
 
         public AppSettings LoadSettings()
@@ -116,7 +117,8 @@ namespace Rk71
         public static Snapshot Load(string file)
         {
             Snapshot s = Read<Snapshot>(file);
-            if (s == null || s.Tables == null) throw new KeyboardException("This is not an RK71 Studio file.");
+            bool any = false; if (s != null && s.Tables != null) foreach (Table t in Table.Config) any |= s.Tables.ContainsKey(t.Id);
+            if (!any || s.App != "RK71 Studio") throw new KeyboardException("This is not an RK71 Studio file.");
             if (s.Soft != null) s.Soft.Repair();
             return s;
         }
