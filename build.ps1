@@ -15,6 +15,6 @@ if ($LASTEXITCODE) { throw 'Tests failed.' }
 
 $refs = 'WPF\PresentationFramework.dll', 'WPF\PresentationCore.dll', 'WPF\WindowsBase.dll', 'WPF\UIAutomationTypes.dll', 'WPF\UIAutomationProvider.dll', 'System.Xaml.dll', 'System.Web.Extensions.dll', 'System.Windows.Forms.dll', 'System.Drawing.dll', 'Microsoft.CSharp.dll', 'System.Core.dll' |
     ForEach-Object { "/r:$(Join-Path $net $_)" }
-& $csc /nologo /warn:4 /optimize+ /target:winexe /platform:x64 "/out:$out\RK71Studio.exe" "/win32manifest:$root\src\app.manifest" "/win32icon:$root\src\app.ico" "/resource:$root\src\app.ico,app.ico" "/resource:$root\src\Theme.xaml,Theme.xaml" $refs (Get-ChildItem (Join-Path $root 'src') -Filter *.cs | ForEach-Object FullName)
+& $csc /nologo /warn:4 /optimize+ /highentropyva+ /target:winexe /platform:x64 "/out:$out\RK71Studio.exe" "/win32manifest:$root\src\app.manifest" "/win32icon:$root\src\app.ico" "/resource:$root\src\app.ico,app.ico" "/resource:$root\src\Theme.xaml,Theme.xaml" "/resource:$root\THIRD-PARTY-NOTICES.txt,THIRD-PARTY-NOTICES.txt" $refs (Get-ChildItem (Join-Path $root 'src') -Filter *.cs | ForEach-Object FullName)
 if ($LASTEXITCODE) { throw 'The app did not compile.' }
 Write-Output "Built $out\RK71Studio.exe"
