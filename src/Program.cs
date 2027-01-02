@@ -10,7 +10,7 @@ using System.Windows.Threading;
 
 [assembly: AssemblyTitle("RK71 Studio")]
 [assembly: AssemblyProduct("RK71 Studio")]
-[assembly: AssemblyVersion("0.1.2.0")]
+[assembly: AssemblyVersion("0.1.3.0")]
 
 namespace Rk71
 {
@@ -22,6 +22,7 @@ namespace Rk71
         [STAThread]
         static int Main(string[] args)
         {
+            Guard.Start();
             bool demo = Array.IndexOf(args, "--demo") >= 0; int shots = Array.IndexOf(args, "--shots");
             bool first; using (Mutex one = new Mutex(true, "RK71Studio" + (demo ? "Demo" : ""), out first))
             {

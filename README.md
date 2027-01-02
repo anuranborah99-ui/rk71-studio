@@ -110,6 +110,6 @@ This runs the tests and creates `bin\RK71Studio.exe`. It uses the C# 5 compiler 
 
 ## Credits and licence
 
-The protocol was worked out by the authors of the projects listed in [PROTOCOL.md](docs/PROTOCOL.md). RK71 Studio uses facts they documented and none of their code. The navigation icons are Google's Material Icons, Apache License 2.0.
+The protocol was worked out by the authors of the projects listed in [PROTOCOL.md](docs/PROTOCOL.md). RK71 Studio uses facts they documented and none of their code. The navigation icons are Google's Material Icons, Apache License 2.0 ([licence text](THIRD-PARTY-NOTICES.txt)).
 
 [MIT](LICENSE). Not connected to Royal Kludge, SONiX or the QMK project. The pictures are of the real app in demo mode.
